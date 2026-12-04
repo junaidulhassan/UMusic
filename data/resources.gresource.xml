@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/umusic/UMusic">
+    <file>style.css</file>
+    <file preprocess="xml-stripblanks">icons/io.github.umusic.UMusic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.umusic.UMusic.svg">icons/io.github.umusic.UMusic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-heart-filled-symbolic.svg">icons/actions/umusic-heart-filled-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-heart-outline-symbolic.svg">icons/actions/umusic-heart-outline-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-equalizer-symbolic.svg">icons/actions/umusic-equalizer-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-queue-symbolic.svg">icons/actions/umusic-queue-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-playlist-symbolic.svg">icons/actions/umusic-playlist-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-note-symbolic.svg">icons/actions/umusic-note-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-album-symbolic.svg">icons/actions/umusic-album-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-genre-symbolic.svg">icons/actions/umusic-genre-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-artist-symbolic.svg">icons/actions/umusic-artist-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/umusic-wave-symbolic.svg">icons/actions/umusic-wave-symbolic.svg</file>
+  </gresource>
+</gresources>

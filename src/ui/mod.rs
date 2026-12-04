@@ -1,0 +1,14 @@
+pub mod collections;
+pub mod dialogs;
+pub mod effects_panel;
+pub mod home;
+pub mod now_playing;
+pub mod player_bar;
+pub mod playlists;
+pub mod preferences;
+pub mod queue_panel;
+pub mod track_list;
+pub mod visualizer;
+pub mod welcome;
+pub mod widgets;
+pub mod window;

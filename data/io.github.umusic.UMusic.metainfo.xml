@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.umusic.UMusic</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>UMusic</name>
+  <summary>Play and organize your music collection</summary>
+  <description>
+    <p>UMusic finds every audio file on your drives and organizes it into a clean library of songs, albums, artists, genres and folders.</p>
+    <ul>
+      <li>Automatic library discovery across all your drives</li>
+      <li>Gapless playback, crossfade and ReplayGain</li>
+      <li>10-band equalizer, speed, pitch, reverb and bass boost</li>
+      <li>Mood presets: Slowed + Reverb, Nightcore, Lo-fi, Peaceful, Smooth and 8D audio</li>
+      <li>Favorites, playlists, play counts and a live audio visualizer</li>
+      <li>Native GNOME look with light and dark themes</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.umusic.UMusic.desktop</launchable>
+  <developer id="io.github.umusic">
+    <name>UMusic Developers</name>
+  </developer>
+  <url type="homepage">https://github.com/umusic/umusic</url>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+  <releases>
+    <release version="1.0.1" date="2026-12-02"/>
+    <release version="1.0.0" date="2026-12-02"/>
+  </releases>
+</component>

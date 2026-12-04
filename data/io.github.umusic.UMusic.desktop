@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=UMusic
+GenericName=Music Player
+Comment=Play and organize your music collection
+Exec=umusic %U
+Icon=io.github.umusic.UMusic
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;AudioVideo;Audio;Player;Music;
+Keywords=music;player;audio;songs;playlist;equalizer;album;artist;
+MimeType=audio/mpeg;audio/mp3;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/vorbis;audio/opus;audio/x-opus+ogg;audio/mp4;audio/x-m4a;audio/aac;audio/x-aac;audio/wav;audio/x-wav;audio/x-aiff;audio/aiff;audio/x-ms-wma;audio/x-ape;audio/x-wavpack;
+StartupNotify=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
