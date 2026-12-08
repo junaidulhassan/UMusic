@@ -18,7 +18,7 @@
   </description>
   <launchable type="desktop-id">io.github.umusic.UMusic.desktop</launchable>
   <developer id="io.github.umusic">
-    <name>UMusic Developers</name>
+    <name>Junaid Ul Hassan</name>
   </developer>
   <url type="homepage">https://github.com/umusic/umusic</url>
   <content_rating type="oars-1.1"/>
@@ -27,6 +27,16 @@
     <category>Player</category>
   </categories>
   <releases>
+    <release version="1.0.7" date="2026-12-08">
+      <description>
+        <p>The next song now starts automatically when one finishes, and the progress bar follows it.</p>
+      </description>
+    </release>
+    <release version="1.0.6" date="2026-12-04"/>
+    <release version="1.0.5" date="2026-12-04"/>
+    <release version="1.0.4" date="2026-12-04"/>
+    <release version="1.0.3" date="2026-12-04"/>
+    <release version="1.0.2" date="2026-12-04"/>
     <release version="1.0.1" date="2026-12-02"/>
     <release version="1.0.0" date="2026-12-02"/>
   </releases>

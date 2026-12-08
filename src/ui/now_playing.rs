@@ -181,7 +181,9 @@ impl NowPlaying {
         let controls = Controls::new(ctx, true);
         let volume = Volume::new(ctx, 180);
         volume.root.set_halign(gtk::Align::Center);
-        let visualizer = Visualizer::new(ctx, 112);
+        let visualizer = Visualizer::new(ctx, 1);
+        let strip = gtk::Box::builder().height_request(112).build();
+        visualizer.set_anchor(&strip);
 
         let main = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
@@ -190,12 +192,21 @@ impl NowPlaying {
             .valign(gtk::Align::Center)
             .css_classes(["np-main"])
             .build();
+        let lower = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(16)
+            .margin_bottom(28)
+            .build();
+        lower.append(&title_row);
+        lower.append(&seek.root);
+        lower.append(&controls.root);
+        lower.append(&volume.root);
+        lower.append(&strip);
+        let stage = gtk::Overlay::builder().child(&visualizer.area).build();
+        stage.add_overlay(&lower);
+        stage.set_measure_overlay(&lower, true);
         main.append(&cover_clamp);
-        main.append(&title_row);
-        main.append(&seek.root);
-        main.append(&controls.root);
-        main.append(&volume.root);
-        main.append(&visualizer.area);
+        main.append(&stage);
         let main_clamp = adw::Clamp::builder()
             .maximum_size(520)
             .child(&main)

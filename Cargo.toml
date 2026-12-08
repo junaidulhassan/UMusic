@@ -1,10 +1,10 @@
 [package]
 name = "umusic"
-version = "1.0.1"
+version = "1.0.7"
 edition = "2024"
 description = "A fast, modern music player for GNOME"
 license = "GPL-3.0-or-later"
-authors = ["UMusic Developers"]
+authors = ["Junaid Ul Hassan"]
 readme = "README.md"
 homepage = "https://github.com/umusic/umusic"
 
@@ -39,8 +39,8 @@ panic = "abort"
 
 [package.metadata.deb]
 name = "umusic"
-maintainer = "UMusic Developers <umusic@users.noreply.github.com>"
-copyright = "2026, UMusic Developers"
+maintainer = "Junaid Ul Hassan <umusic@users.noreply.github.com>"
+copyright = "2026, Junaid Ul Hassan"
 section = "sound"
 priority = "optional"
 extended-description = """\

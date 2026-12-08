@@ -27,13 +27,13 @@ UMusic is a fast, modern music player for Ubuntu and GNOME, written in Rust with
 - 10-band equalizer with presets and your own saved presets
 - Speed and pitch that work independently
 - Reverb, room size, smoothness (soft compression) and bass boost
-- One-tap moods: Slowed + Reverb, Nightcore, Lo-fi, Peaceful, Smooth and 8D Audio
+- One-tap moods: Slowed + Reverb, Nightcore, Lo-fi, Peaceful, Smooth and 8D Audio, with smooth gliding transitions between them
 - Every effect applies instantly while the song keeps playing
 
 **Design**
 - Native GNOME look with System, Light and Dark styles
 - Accent colors that follow the playing album's artwork
-- Now Playing screen with large artwork, blurred backdrop and a live audio visualizer
+- Now Playing screen with large artwork, blurred backdrop and a flowing sound-wave visualizer that takes on the album's colors
 - Smooth transitions, animated controls and an adaptive layout for small windows
 
 **Managing music**
@@ -49,7 +49,7 @@ UMusic is a fast, modern music player for Ubuntu and GNOME, written in Rust with
 ## Install
 
 ```bash
-sudo apt install ./umusic_1.0.1-1_amd64.deb
+sudo apt install ./umusic_1.0.7-1_amd64.deb
 ```
 
 UMusic then appears in the GNOME app grid. To remove it:
@@ -117,6 +117,10 @@ The package is written to `target/debian/`.
 | Album art cache | `~/.cache/umusic/covers/` |
 
 Deleting these resets UMusic to its first-run state. Your music files are never modified.
+
+## Author
+
+Developed and owned by **Junaid Ul Hassan**.
 
 ## License
 

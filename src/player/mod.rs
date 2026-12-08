@@ -7,7 +7,6 @@ use gtk::glib;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::config::{Effects, Repeat, Settings};
@@ -48,14 +47,16 @@ const PRESET_FADE: f64 = 1.0;
 const TWEAK_FADE: f64 = 0.18;
 /// Interval between morph steps.
 const MORPH_TICK_MS: u64 = 20;
-type NextSlot = Arc<Mutex<Option<(i64, usize, String)>>>;
-type StartedSlot = Arc<Mutex<Option<(i64, usize)>>>;
+/// How long before the end of a song the next one is loaded (paused) on the
+/// idle deck, so it can start the instant the current one finishes.
+const PRELOAD_AHEAD: f64 = 6.0;
+/// If the position stops moving for this long while playing, the song is
+/// treated as finished so playback never gets stuck.
+const STALL_SECS: f64 = 5.0;
 
 struct Deck {
     playbin: gst::Element,
     fx: RefCell<EffectsChain>,
-    next: NextSlot,
-    started: StartedSlot,
     fade: Cell<f64>,
     _bus: gst::bus::BusWatchGuard,
 }
@@ -93,6 +94,10 @@ pub struct Player {
     pan_phase: Cell<f64>,
     pan_source: RefCell<Option<glib::SourceId>>,
     basis: Cell<(f64, f64, f64)>,
+    /// The song (id, queue index) waiting, paused, on the idle deck.
+    preloaded: RefCell<Option<(i64, usize)>>,
+    /// Last seen position and when it last changed, to detect stalls.
+    stall: Cell<Option<(f64, Instant)>>,
 }
 
 fn make_playbin() -> gst::Element {
@@ -136,6 +141,8 @@ impl Player {
             pan_phase: Cell::new(0.0),
             pan_source: RefCell::new(None),
             basis: Cell::new((0.0, 0.0, s.effects.speed.max(0.1))),
+            preloaded: RefCell::new(None),
+            stall: Cell::new(None),
         });
         let decks = (0..2)
             .map(|i| Self::make_deck(&Rc::downgrade(&player), i, s.replaygain))
@@ -158,23 +165,6 @@ impl Player {
         let playbin = make_playbin();
         let fx = EffectsChain::new(replaygain);
         playbin.set_property("audio-filter", &fx.bin);
-        let next: NextSlot = Arc::new(Mutex::new(None));
-        let started: StartedSlot = Arc::new(Mutex::new(None));
-        {
-            let next = next.clone();
-            let started = started.clone();
-            playbin.connect("about-to-finish", false, move |args| {
-                let pb = args[0].get::<gst::Element>().ok()?;
-                let item = next.lock().ok()?.take();
-                if let Some((id, index, uri)) = item {
-                    pb.set_property("uri", &uri);
-                    if let Ok(mut s) = started.lock() {
-                        *s = Some((id, index));
-                    }
-                }
-                None
-            });
-        }
         let bus = playbin.bus().expect("playbin bus");
         let w = weak.clone();
         let guard = bus
@@ -188,8 +178,6 @@ impl Player {
         Deck {
             playbin,
             fx: RefCell::new(fx),
-            next,
-            started,
             fade: Cell::new(1.0),
             _bus: guard,
         }
@@ -508,22 +496,91 @@ impl Player {
         self.set_repeat(self.repeat.get().cycle());
     }
 
-    fn update_next(&self) {
-        let next = if self.gapless.get() && self.crossfade.get() == 0 {
-            let q = self.queue.borrow();
-            q.next_index(self.repeat.get(), false).and_then(|i| {
-                let id = *q.items.get(i)?;
-                let t = self.library.track(id)?;
-                Some((id, i, util::file_uri(&t.path)))
-            })
-        } else {
-            None
-        };
-        let decks = self.decks.borrow();
-        let d = &decks[self.active.get()];
-        if let Ok(mut slot) = d.next.lock() {
-            *slot = next;
+    /// The song that should follow the current one, if gapless is in use.
+    fn wanted_next(&self) -> Option<(i64, usize)> {
+        if !self.gapless.get() || self.crossfade.get() > 0 {
+            return None;
         }
+        let q = self.queue.borrow();
+        let i = q.next_index(self.repeat.get(), false)?;
+        Some((*q.items.get(i)?, i))
+    }
+
+    /// Drop the preloaded song if it is no longer the one that comes next
+    /// (the queue, shuffle, repeat or gapless setting changed).
+    fn update_next(&self) {
+        if self.fading.get() {
+            return;
+        }
+        let stale = {
+            let pre = self.preloaded.borrow();
+            pre.is_some() && *pre != self.wanted_next()
+        };
+        if stale {
+            self.drop_preload();
+        }
+    }
+
+    fn drop_preload(&self) {
+        if self.preloaded.borrow_mut().take().is_some() && !self.fading.get() {
+            let idle = 1 - self.active.get();
+            let _ = self.deck_playbin(idle).set_state(gst::State::Null);
+        }
+    }
+
+    /// Load the next song on the idle deck and preroll it (paused), so it can
+    /// start without a gap. Each song gets a fresh pipeline, which keeps its
+    /// clock and position starting from zero.
+    fn preload_next(&self) {
+        if self.fading.get() || self.preloaded.borrow().is_some() {
+            return;
+        }
+        let Some((id, index)) = self.wanted_next() else {
+            return;
+        };
+        let Some(track) = self.library.track(id) else {
+            return;
+        };
+        let idle = 1 - self.active.get();
+        let pb = self.deck_playbin(idle);
+        let _ = pb.set_state(gst::State::Null);
+        pb.set_property("uri", util::file_uri(&track.path));
+        self.decks.borrow()[idle].fade.set(1.0);
+        self.set_deck_volume(idle);
+        if pb.set_state(gst::State::Paused).is_err() {
+            let _ = pb.set_state(gst::State::Null);
+            return;
+        }
+        *self.preloaded.borrow_mut() = Some((id, index));
+    }
+
+    /// The current song reached its end: start the next one.
+    fn on_track_end(self: &Rc<Self>) {
+        self.stall.set(None);
+        let pre = self.preloaded.borrow_mut().take();
+        if let Some((id, index)) = pre
+            && pre == self.wanted_next()
+            && let Some(track) = self.library.track(id)
+        {
+            let old = self.active.get();
+            let new = 1 - old;
+            let pb = self.deck_playbin(new);
+            if pb.set_state(gst::State::Playing).is_ok() {
+                let _ = self.deck_playbin(old).set_state(gst::State::Null);
+                self.active.set(new);
+                self.queue.borrow_mut().index = Some(index);
+                self.spectrum.borrow_mut().clear();
+                self.state.set(PlayState::Playing);
+                self.track_started(track);
+                self.emit(PlayerEvent::QueueChanged);
+                self.emit(PlayerEvent::StateChanged);
+                return;
+            }
+            let _ = pb.set_state(gst::State::Null);
+        } else if pre.is_some() {
+            let _ = self.deck_playbin(1 - self.active.get()).set_state(gst::State::Null);
+        }
+        self.advance();
     }
 
     fn rebuild_effects(&self) {
@@ -598,14 +655,10 @@ impl Player {
             return;
         };
         self.cancel_fade();
+        self.preloaded.borrow_mut().take();
+        self.stall.set(None);
         for d in self.decks.borrow().iter() {
             let _ = d.playbin.set_state(gst::State::Null);
-            if let Ok(mut n) = d.next.lock() {
-                *n = None;
-            }
-            if let Ok(mut s) = d.started.lock() {
-                *s = None;
-            }
             d.fade.set(1.0);
         }
         if self.rg_dirty.get() {
@@ -655,6 +708,7 @@ impl Player {
         match self.state.get() {
             PlayState::Playing => {}
             PlayState::Paused => {
+                self.stall.set(None);
                 for (i, d) in self.decks.borrow().iter().enumerate() {
                     if i == self.active.get() || self.fading.get() {
                         let _ = d.playbin.set_state(gst::State::Playing);
@@ -679,8 +733,10 @@ impl Player {
         if self.state.get() != PlayState::Playing {
             return;
         }
-        for d in self.decks.borrow().iter() {
-            let _ = d.playbin.set_state(gst::State::Paused);
+        for (i, d) in self.decks.borrow().iter().enumerate() {
+            if i == self.active.get() || self.fading.get() {
+                let _ = d.playbin.set_state(gst::State::Paused);
+            }
         }
         self.state.set(PlayState::Paused);
         self.emit(PlayerEvent::StateChanged);
@@ -696,6 +752,8 @@ impl Player {
 
     pub fn stop(&self) {
         self.cancel_fade();
+        self.preloaded.borrow_mut().take();
+        self.stall.set(None);
         for d in self.decks.borrow().iter() {
             let _ = d.playbin.set_state(gst::State::Null);
         }
@@ -733,6 +791,7 @@ impl Player {
             return;
         }
         self.spectrum.borrow_mut().clear();
+        self.stall.set(None);
         let secs = secs.max(0.0);
         let _ = self.active_playbin().seek_simple(
             gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
@@ -812,9 +871,28 @@ impl Player {
 
     fn tick(self: &Rc<Self>) {
         if self.state.get() != PlayState::Playing {
+            self.stall.set(None);
             return;
         }
-        let (Some(pos), Some(dur)) = (self.position(), self.duration()) else {
+        let Some(pos) = self.position() else {
+            return;
+        };
+        // Safety net: if the song stops advancing (a lost end-of-stream or a
+        // stuck pipeline), move on instead of sitting there silently.
+        if !self.fading.get() {
+            match self.stall.get() {
+                Some((last, since)) if (pos - last).abs() < 0.05 => {
+                    if since.elapsed().as_secs_f64() >= STALL_SECS
+                        && self.active_playbin().current_state() == gst::State::Playing
+                    {
+                        self.on_track_end();
+                        return;
+                    }
+                }
+                _ => self.stall.set(Some((pos, Instant::now()))),
+            }
+        }
+        let Some(dur) = self.duration() else {
             return;
         };
         if !self.counted.get() && pos >= 30f64.min(dur * 0.5) {
@@ -822,6 +900,9 @@ impl Player {
             if let Some(t) = self.current() {
                 self.emit(PlayerEvent::Played(t.id));
             }
+        }
+        if dur - pos <= PRELOAD_AHEAD {
+            self.preload_next();
         }
         let cf = self.crossfade.get() as f64;
         if cf > 0.0 && !self.fading.get() && dur > cf * 2.5 && dur - pos <= cf {
@@ -839,6 +920,7 @@ impl Player {
         let Some(track) = self.library.track(id) else {
             return;
         };
+        self.preloaded.borrow_mut().take();
         let old = self.active.get();
         let new = 1 - old;
         let pb = self.deck_playbin(new);
@@ -891,14 +973,16 @@ impl Player {
         match msg.view() {
             MessageView::Eos(_) => {
                 if is_active && !self.fading.get() {
-                    self.advance();
+                    self.on_track_end();
                 } else if !is_active {
                     let _ = self.deck_playbin(idx).set_state(gst::State::Null);
                 }
             }
             MessageView::Error(err) => {
                 if !is_active {
-                    let _ = self.deck_playbin(idx).set_state(gst::State::Null);
+                    // A preloaded song that fails is started again from scratch
+                    // when its turn comes, and then reported like any other error.
+                    let _ =self.deck_playbin(idx).set_state(gst::State::Null);
                     return;
                 }
                 let name = self.current().map(|t| t.title.clone()).unwrap_or_default();
@@ -926,25 +1010,6 @@ impl Player {
                     return;
                 }
                 self.errors.set(0);
-                let started = {
-                    let decks = self.decks.borrow();
-                    decks[idx].started.lock().ok().and_then(|mut s| s.take())
-                };
-                if let Some((id, index)) = started {
-                    {
-                        let mut q = self.queue.borrow_mut();
-                        if q.items.get(index) == Some(&id) {
-                            q.index = Some(index);
-                        } else if let Some(pos) = q.items.iter().position(|x| *x == id) {
-                            q.index = Some(pos);
-                        }
-                    }
-                    self.spectrum.borrow_mut().clear();
-                    if let Some(t) = self.library.track(id) {
-                        self.track_started(t);
-                    }
-                    self.emit(PlayerEvent::QueueChanged);
-                }
             }
             MessageView::Element(e) => {
                 if !is_active || !self.spectrum_on.get() {

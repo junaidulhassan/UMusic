@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="#000000"/>
-  <path d="M32 90V38h15l17 23 17-23h15v52H82V60L64 84 46 60v30z" fill="#ffffff"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#ffffff"/>
+  <rect x="8.5" y="8.5" width="111" height="111" rx="25.5" fill="none" stroke="#000000" stroke-opacity=".08"/>
+  <g transform="translate(-16.2 2.5) scale(0.115)">
+    <path d="M515 292C515 236 576 196 632 226L1052 465C1112 499 1112 571 1052 605L632 846C576 876 515 838 515 782Z" fill="#8cf97b"/>
+    <g fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round">
+      <path d="M394 487L505 487C521 487 532 482 546 474L758 350C768 344 777 341 785 341C789 341 791 344 791 348L791 645L737 645L737 426L548 523C535 530 523 534 508 534L394 534A23.5 23.5 0 0 1 394 487Z"/>
+      <ellipse cx="682" cy="673" rx="110" ry="78" transform="rotate(-28 682 673)"/>
+    </g>
+    <g fill="#2b2b2b">
+      <rect x="302" y="561" width="178" height="48" rx="24"/>
+      <path d="M394 487L505 487C521 487 532 482 546 474L758 350C768 344 777 341 785 341C789 341 791 344 791 348L791 645L737 645L737 426L548 523C535 530 523 534 508 534L394 534A23.5 23.5 0 0 1 394 487Z"/>
+      <ellipse cx="682" cy="673" rx="110" ry="78" transform="rotate(-28 682 673)"/>
+    </g>
+  </g>
 </svg>
